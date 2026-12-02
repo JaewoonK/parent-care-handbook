@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta property="og:title" content="부모님 건강 핸드북 · 60대 맞춤" />
+  <meta property="og:description" content="식사·혈당·단백질·근력·기억력·필수검사·돌봄 지원 핵심 요약" />
+  <title>부모님 건강 핸드북</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" />
+  <link
+    rel="stylesheet"
+    href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css"
+  />
+  <link rel="stylesheet" href="styles.css?v=1" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Mobile Top Bar -->
+    <header class="mobile-bar">
+      <button id="menu-toggle" class="icon-btn" type="button" aria-label="목차 열기">목차</button>
+      <a href="#home" class="mobile-bar-title">
+        <span id="mobile-stage-label" class="mobile-stage">부모님 건강 핸드북</span>
+        <span id="mobile-topic-label" class="mobile-topic">목차</span>
+      </a>
+      <div class="mobile-bar-right">
+        <button id="mobile-font-btn" class="icon-btn" type="button" aria-label="글씨 크게">가+</button>
+        <button id="mobile-search-btn" class="icon-btn" type="button" aria-label="검색">검색</button>
+      </div>
+    </header>
+
+    <div id="sidebar-backdrop" class="sidebar-backdrop" hidden></div>
+
+    <!-- Left Navigation Sidebar -->
+    <aside id="sidebar" class="sidebar" aria-label="영역별 목차">
+      <div class="sidebar-header">
+        <a href="#home" class="brand">
+          <span class="brand-title">부모님 건강 핸드북</span>
+          <span class="brand-sub">60대 핵심 건강 · 돌봄 요약</span>
+        </a>
+        <div class="sidebar-header-actions">
+          <button id="font-toggle-btn" class="icon-btn" type="button" title="글씨 크기 전환">가+</button>
+          <button id="menu-close" class="icon-btn mobile-only" type="button" aria-label="닫기">닫기</button>
+        </div>
+      </div>
+
+      <div class="search-box">
+        <input
+          id="search-input"
+          type="search"
+          placeholder="검색 (예: 단백질, 혈당, 근손실, 일요일)"
+          autocomplete="off"
+          aria-label="키워드 검색"
+        />
+        <span class="search-kbd" aria-hidden="true">/</span>
+      </div>
+
+      <div id="search-results" class="search-results" hidden></div>
+
+      <nav id="nav-container" class="nav-container">
+        <button id="care-nav-btn" type="button" class="care-nav-btn">
+          <span id="care-nav-title" class="care-nav-title">가족 건강 기록</span>
+          <span id="care-nav-sub" class="care-nav-sub">잠김 🔒</span>
+        </button>
+
+        <div class="nav-section-label">영역 선택</div>
+        <div id="section-list" class="stage-list" role="tablist" aria-label="건강 영역"></div>
+
+        <div class="nav-divider"></div>
+
+        <div class="nav-section-row">
+          <span id="active-section-heading" class="nav-section-label">주제</span>
+          <span id="section-progress" class="stage-progress"></span>
+        </div>
+        <ul id="topic-list" class="topic-list"></ul>
+      </nav>
+
+      <div class="sidebar-footer">
+        <span class="kbd-hint">단축키: <kbd>/</kbd> 검색 · <kbd>←</kbd><kbd>→</kbd> 이전/다음</span>
+      </div>
+    </aside>
+
+    <!-- Main Reading Area -->
+    <main id="main-content" class="main-content" tabindex="-1">
+      <article id="topic-article" class="article"></article>
+    </main>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- Data Modules -->
+  <script src="data/sec-nutrition.js?v=1"></script>
+  <script src="data/sec-exercise.js?v=1"></script>
+  <script src="data/sec-cognition.js?v=1"></script>
+  <script src="data/sec-checkups.js?v=1"></script>
+  <script src="data/sec-caregiver.js?v=1"></script>
+  <script src="data/sec-ref.js?v=1"></script>
+  <script src="care-crypto.js?v=1"></script>
+  <script src="care-sync.js?v=1"></script>
+  <script src="care-ai.js?v=1"></script>
+  <script src="care-ui.js?v=1"></script>
+  <script src="app.js?v=1"></script>
+</body>
+</html>

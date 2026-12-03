@@ -27,7 +27,14 @@
     askError: '',
     availableModels: [],
     statusError: '',
-    lastAutoSyncAt: 0
+    lastAutoSyncAt: 0,
+    showRoutineEditor: false,
+    editingRoutineId: null,
+    routineDraftName: '',
+    routineDraftTarget: '',
+    routineDraftDays: [],
+    loggingRoutineId: null,
+    workoutLogsLimit: 5
   };
 
   let hooks = {
@@ -63,6 +70,72 @@
     const hh = String(d.getHours()).padStart(2, '0');
     const min = String(d.getMinutes()).padStart(2, '0');
     return `${mm}/${dd} ${hh}:${min}`;
+  }
+
+  const DAY_NAMES_KO = ['일', '월', '화', '수', '목', '금', '토'];
+  const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
+
+  function getLocalDateStr(d = new Date()) {
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+  }
+
+  function ensureWorkouts(data) {
+    if (!data) return { routines: [], routinesUpdatedAt: null, logs: [], deletedLogIds: [] };
+    if (!data.workouts || typeof data.workouts !== 'object') {
+      data.workouts = { routines: [], routinesUpdatedAt: null, logs: [], deletedLogIds: [] };
+    }
+    if (!Array.isArray(data.workouts.routines)) data.workouts.routines = [];
+    if (!Array.isArray(data.workouts.logs)) data.workouts.logs = [];
+    if (!Array.isArray(data.workouts.deletedLogIds)) data.workouts.deletedLogIds = [];
+    return data.workouts;
+  }
+
+  function getCurrentWeekDays() {
+    const now = new Date();
+    const todayStr = getLocalDateStr(now);
+    const dayOfWeek = now.getDay(); // 0=Sun..6=Sat
+    const diffToMon = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+    const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMon);
+    const days = [];
+    for (let i = 0; i < 7; i++) {
+      const dt = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
+      const dateStr = getLocalDateStr(dt);
+      days.push({
+        dateStr,
+        dayNum: dt.getDay(),
+        label: DAY_NAMES_KO[dt.getDay()],
+        dayOfMonth: dt.getDate(),
+        isToday: dateStr === todayStr
+      });
+    }
+    return days;
+  }
+
+  function formatRoutineDays(days) {
+    const arr = Array.isArray(days) ? days.filter((d) => d >= 0 && d <= 6) : [];
+    if (arr.length === 0) return '자유';
+    if (arr.length === 7) return '매일';
+    return WEEK_ORDER.filter((d) => arr.includes(d)).map((d) => DAY_NAMES_KO[d]).join('·');
+  }
+
+  function formatLogDateShort(dateStr) {
+    if (!dateStr) return '';
+    const m = String(dateStr).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return dateStr;
+    const dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    const dow = isNaN(dt.getTime()) ? '' : ` (${DAY_NAMES_KO[dt.getDay()]})`;
+    return `${m[2]}/${m[3]}${dow}`;
+  }
+
+  function guessDefaultMinutes(routine, logs) {
+    if (!routine) return '';
+    const prev = (logs || []).find((l) => (l.routineId === routine.id || (!l.routineId && l.name === routine.name)) && Number(l.minutes) > 0);
+    if (prev) return String(prev.minutes);
+    const match = String(routine.target || '').match(/(\d+)\s*분/);
+    return match ? match[1] : '';
   }
 
   function formatAnswerHtml(rawText) {
@@ -186,7 +259,7 @@
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState !== 'visible') return;
       if (!careState.unlocked || !careState.config.githubToken || !careState.config.githubRepo) return;
-      if (careState.saving || careState.synthesizing || careState.asking || careState.recording || careState.editingNoteId || careState.showSettings || careState.draftText.trim() || careState.askDraft.trim()) return;
+      if (careState.saving || careState.synthesizing || careState.asking || careState.recording || careState.editingNoteId || careState.showSettings || careState.loggingRoutineId || careState.showRoutineEditor || careState.draftText.trim() || careState.askDraft.trim()) return;
       if (Date.now() - careState.lastAutoSyncAt < 30000) return;
       silentRefreshFromRemote();
     });
@@ -669,6 +742,252 @@
     `;
   }
 
+  function renderWorkoutLogForm(routine, logs) {
+    const todayStr = getLocalDateStr();
+    const isCustom = !routine;
+    const defaultMin = isCustom ? '' : guessDefaultMinutes(routine, logs);
+    return `
+      <form id="care-workout-log-form" class="workout-log-form" data-routine-id="${escapeHtml(isCustom ? 'custom' : routine.id)}">
+        ${isCustom ? `
+          <div class="care-field" style="margin-bottom:8px">
+            <label for="wlog-name">운동 이름</label>
+            <input id="wlog-name" type="text" placeholder="예: 동네 산책, 스트레칭, 계단 오르기" required />
+          </div>
+        ` : ''}
+        <div class="workout-log-grid">
+          <div class="care-field" style="margin-bottom:0">
+            <label for="wlog-date">날짜</label>
+            <input id="wlog-date" type="date" value="${escapeHtml(todayStr)}" required />
+          </div>
+          <div class="care-field" style="margin-bottom:0">
+            <label for="wlog-minutes">시간 (분 · 선택)</label>
+            <input id="wlog-minutes" type="number" min="1" max="600" inputmode="numeric" value="${escapeHtml(defaultMin)}" placeholder="예: 20" />
+          </div>
+          <div class="care-field" style="margin-bottom:0">
+            <label for="wlog-hr">최고 심박 (선택)</label>
+            <input id="wlog-hr" type="number" min="40" max="220" inputmode="numeric" placeholder="예: 130" />
+          </div>
+        </div>
+        <div class="care-field" style="margin:8px 0 0">
+          <label for="wlog-note">컨디션 · 메모 (선택)</label>
+          <input id="wlog-note" type="text" placeholder="예: 땀 적당히 남, 무릎 괜찮음" />
+        </div>
+        <div class="care-form-actions" style="margin-top:10px">
+          <button type="submit" class="care-primary-btn" ${careState.saving ? 'disabled' : ''}>
+            ${careState.saving ? '저장 중…' : '운동 기록 저장'}
+          </button>
+          <button type="button" id="care-wlog-cancel" class="action-btn">취소</button>
+        </div>
+      </form>
+    `;
+  }
+
+  function renderWorkoutSection(data) {
+    const w = ensureWorkouts(data);
+    const routines = w.routines;
+    const logs = w.logs;
+    const weekDays = getCurrentWeekDays();
+    const weekDateSet = new Set(weekDays.map((d) => d.dateStr));
+    const todayStr = getLocalDateStr();
+    const todayDayNum = new Date().getDay();
+
+    const logsByDate = new Map();
+    let weekCount = 0;
+    let weekMinutes = 0;
+    for (const l of logs) {
+      if (!l || !l.date) continue;
+      if (!logsByDate.has(l.date)) logsByDate.set(l.date, []);
+      logsByDate.get(l.date).push(l);
+      if (weekDateSet.has(l.date)) {
+        weekCount += 1;
+        if (Number(l.minutes) > 0) weekMinutes += Number(l.minutes);
+      }
+    }
+
+    const visibleLogs = logs.slice(0, careState.workoutLogsLimit);
+    const remainingLogs = Math.max(0, logs.length - visibleLogs.length);
+    const allSevenSelected = careState.routineDraftDays.length === 7;
+
+    return `
+      <section class="block">
+        <div class="workout-sec-head">
+          <h2 class="block-heading" style="margin:0;border:none;padding:0">이번 주 운동 체크</h2>
+          <div class="workout-head-right">
+            <span class="workout-week-stat">이번 주 ${weekCount}회${weekMinutes > 0 ? ` · ${weekMinutes}분` : ''}</span>
+            <button type="button" id="care-toggle-routine-editor" class="action-btn ${careState.showRoutineEditor ? 'is-active' : ''}">
+              ${careState.showRoutineEditor ? '편집 닫기' : '종목 편집'}
+            </button>
+          </div>
+        </div>
+        <div class="nav-divider" style="margin:8px 0 12px"></div>
+
+        <div class="care-card">
+          <!-- 7-Day Strip (Mon-Sun) -->
+          <div class="workout-week" aria-label="이번 주 운동 현황">
+            ${weekDays.map((d) => {
+              const dayLogs = logsByDate.get(d.dateStr) || [];
+              const hasLog = dayLogs.length > 0;
+              return `
+                <div class="workout-day ${d.isToday ? 'is-today' : ''} ${hasLog ? 'is-done' : ''}" title="${escapeHtml(d.dateStr)}${hasLog ? ` (${dayLogs.length}건)` : ''}">
+                  <span class="workout-day-name">${d.label}</span>
+                  <span class="workout-day-num">${d.dayOfMonth}</span>
+                  <span class="workout-day-mark">${hasLog ? '✓' : '·'}</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          <!-- Collapsible Routine Editor -->
+          ${careState.showRoutineEditor ? `
+            <div class="workout-editor">
+              <div class="workout-editor-title">${careState.editingRoutineId ? '운동 종목 수정' : '운동 종목 추가 · 변경'}</div>
+              ${routines.length > 0 ? `
+                <div class="workout-editor-list">
+                  ${routines.map((r) => `
+                    <div class="workout-editor-item ${careState.editingRoutineId === r.id ? 'is-editing' : ''}">
+                      <div class="workout-editor-info">
+                        <strong>${escapeHtml(r.name)}</strong>
+                        <span class="care-tag">${escapeHtml(formatRoutineDays(r.days))}</span>
+                        ${r.target ? `<span class="workout-target-inline">${escapeHtml(r.target)}</span>` : ''}
+                      </div>
+                      <div class="care-note-actions">
+                        <button type="button" class="care-text-btn" data-edit-routine="${escapeHtml(r.id)}">수정</button>
+                        <button type="button" class="care-text-btn care-text-danger" data-delete-routine="${escapeHtml(r.id)}">삭제</button>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : ''}
+
+              <form id="care-routine-form" class="workout-routine-form">
+                <div class="care-grid-2">
+                  <div class="care-field" style="margin-bottom:8px">
+                    <label for="routine-name">운동 이름</label>
+                    <input id="routine-name" type="text" value="${escapeHtml(careState.routineDraftName)}" placeholder="예: 실내 자전거, 수영, 빠르게 걷기" required />
+                  </div>
+                  <div class="care-field" style="margin-bottom:8px">
+                    <label for="routine-target">목표 메모 (선택)</label>
+                    <input id="routine-target" type="text" value="${escapeHtml(careState.routineDraftTarget)}" placeholder="예: 20분 · 심박 130" />
+                  </div>
+                </div>
+                <div class="care-field" style="margin-bottom:8px">
+                  <label>예정 요일 (선택 안 하면 '자유')</label>
+                  <div class="day-chip-row">
+                    <button type="button" id="routine-days-all" class="day-chip ${allSevenSelected ? 'active' : ''}">매일</button>
+                    ${WEEK_ORDER.map((dayNum) => `
+                      <button type="button" class="day-chip ${careState.routineDraftDays.includes(dayNum) ? 'active' : ''}" data-toggle-day="${dayNum}">${DAY_NAMES_KO[dayNum]}</button>
+                    `).join('')}
+                  </div>
+                </div>
+                <div class="care-form-actions" style="margin-top:8px">
+                  <button type="submit" class="care-primary-btn" ${careState.saving ? 'disabled' : ''}>
+                    ${careState.editingRoutineId ? '종목 수정 저장' : '종목 추가'}
+                  </button>
+                  ${careState.editingRoutineId ? `<button type="button" id="routine-edit-cancel" class="action-btn">수정 취소</button>` : ''}
+                </div>
+                <p class="care-hint" style="margin-top:6px">일정이 바뀌면 언제든 요일·목표를 수정할 수 있으며, 종목을 삭제해도 과거 운동 기록은 유지됩니다.</p>
+              </form>
+            </div>
+          ` : ''}
+
+          <!-- Routine Checklist Rows -->
+          ${routines.length === 0 ? `
+            ${!careState.showRoutineEditor ? `
+              <div class="workout-empty">
+                <span>자주 하는 운동(자전거, 수영, 걷기 등)을 등록하면 매일 버튼 한 번으로 시간·심박을 기록할 수 있습니다.</span>
+                <button type="button" id="care-open-routine-editor" class="action-btn is-active">+ 운동 종목 추가</button>
+              </div>
+            ` : ''}
+          ` : `
+            <div class="workout-routine-list">
+              ${routines.map((r) => {
+                const todayMatches = (logsByDate.get(todayStr) || []).filter(
+                  (l) => l.routineId === r.id || (!l.routineId && l.name === r.name)
+                );
+                const doneToday = todayMatches.length > 0;
+                const isScheduledToday = Array.isArray(r.days) && r.days.includes(todayDayNum);
+                const isLogging = careState.loggingRoutineId === r.id;
+                const latestToday = todayMatches[0];
+                const todaySummary = latestToday
+                  ? [
+                      latestToday.minutes ? `${latestToday.minutes}분` : '',
+                      latestToday.maxHr ? `심박 ${latestToday.maxHr}` : ''
+                    ].filter(Boolean).join(' · ')
+                  : '';
+
+                return `
+                  <div class="workout-row-wrap ${doneToday ? 'is-done' : ''}">
+                    <div class="workout-row">
+                      <div class="workout-row-info">
+                        <div class="workout-row-title">
+                          <span class="workout-name">${escapeHtml(r.name)}</span>
+                          <span class="care-tag">${escapeHtml(formatRoutineDays(r.days))}</span>
+                          ${isScheduledToday && !doneToday ? `<span class="care-tag workout-today-tag">오늘 예정</span>` : ''}
+                        </div>
+                        <div class="workout-row-sub">
+                          ${doneToday
+                            ? `<span class="workout-done-badge">✓ 오늘 완료${todaySummary ? ` (${escapeHtml(todaySummary)})` : ''}</span>`
+                            : ''}
+                          ${r.target ? `<span class="workout-target">${escapeHtml(r.target)}</span>` : ''}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        class="${isLogging ? 'action-btn' : doneToday ? 'action-btn' : 'care-primary-btn workout-log-btn'}"
+                        data-open-wlog="${escapeHtml(r.id)}"
+                      >
+                        ${isLogging ? '닫기' : doneToday ? '+ 추가' : '+ 기록'}
+                      </button>
+                    </div>
+                    ${isLogging ? renderWorkoutLogForm(r, logs) : ''}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+
+          <div class="workout-footer-bar">
+            <button type="button" class="care-text-btn" data-open-wlog="custom">
+              ${careState.loggingRoutineId === 'custom' ? '기타 운동 입력 닫기' : '+ 목록에 없는 기타 운동 기록'}
+            </button>
+          </div>
+          ${careState.loggingRoutineId === 'custom' ? renderWorkoutLogForm(null, logs) : ''}
+
+          <!-- Recent Workout History -->
+          ${logs.length > 0 ? `
+            <div class="workout-history">
+              <div class="workout-history-head">최근 운동 기록 (총 ${logs.length}건 · 영구 보관)</div>
+              <div class="workout-log-list">
+                ${visibleLogs.map((l) => {
+                  const metrics = [];
+                  if (l.minutes) metrics.push(`${l.minutes}분`);
+                  if (l.maxHr) metrics.push(`심박 ${l.maxHr}`);
+                  return `
+                    <div class="workout-log-item">
+                      <div class="workout-log-main">
+                        <span class="workout-log-date">${escapeHtml(formatLogDateShort(l.date))}</span>
+                        <strong class="workout-log-name">${escapeHtml(l.name || '운동')}</strong>
+                        ${metrics.length > 0 ? `<span class="workout-log-metrics">${escapeHtml(metrics.join(' · '))}</span>` : ''}
+                        ${l.note ? `<span class="workout-log-note">· ${escapeHtml(l.note)}</span>` : ''}
+                        ${l.author ? `<span class="care-tag">${escapeHtml(l.author)}</span>` : ''}
+                      </div>
+                      <button type="button" class="care-text-btn care-text-danger" data-delete-wlog="${escapeHtml(l.id)}">삭제</button>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+              ${remainingLogs > 0 ? `
+                <div style="margin-top:8px;text-align:center">
+                  <button type="button" id="care-wlog-more" class="action-btn">이전 운동 기록 더 보기 (${remainingLogs}건 남음)</button>
+                </div>
+              ` : ''}
+            </div>
+          ` : ''}
+        </div>
+      </section>
+    `;
+  }
+
   function renderUnlockedHtml() {
     const data = careState.data;
     const p = data.profile || {};
@@ -712,7 +1031,10 @@
         </div>
       ` : ''}
 
-      <!-- Block 1: Voice + Text Note Composer -->
+      <!-- Block 1: Weekly Workout Check & Log -->
+      ${renderWorkoutSection(data)}
+
+      <!-- Block 2: Voice + Text Note Composer -->
       <section class="block">
         <h2 class="block-heading">컨디션 · 식사 · 병원 기록 남기기</h2>
         <div class="care-card">
@@ -1065,6 +1387,9 @@
         careState.askResult = null;
         careState.askDraft = '';
         careState.askError = '';
+        careState.showRoutineEditor = false;
+        careState.editingRoutineId = null;
+        careState.loggingRoutineId = null;
         careState.lockedMode = 'unlock';
         hooks.onStateChange();
         renderView(container);
@@ -1363,6 +1688,218 @@
     if (loadMoreBtn) {
       loadMoreBtn.addEventListener('click', () => {
         careState.notesLimit += 20;
+        renderView(container);
+      });
+    }
+
+    // Workout tracker bindings
+    const toggleRoutineEditorBtn = container.querySelector('#care-toggle-routine-editor');
+    if (toggleRoutineEditorBtn) {
+      toggleRoutineEditorBtn.addEventListener('click', () => {
+        careState.showRoutineEditor = !careState.showRoutineEditor;
+        if (!careState.showRoutineEditor) {
+          careState.editingRoutineId = null;
+          careState.routineDraftName = '';
+          careState.routineDraftTarget = '';
+          careState.routineDraftDays = [];
+        }
+        renderView(container);
+      });
+    }
+    const openRoutineEditorBtn = container.querySelector('#care-open-routine-editor');
+    if (openRoutineEditorBtn) {
+      openRoutineEditorBtn.addEventListener('click', () => {
+        careState.showRoutineEditor = true;
+        renderView(container);
+      });
+    }
+
+    const routineNameInput = container.querySelector('#routine-name');
+    if (routineNameInput) {
+      routineNameInput.addEventListener('input', (e) => {
+        careState.routineDraftName = e.target.value;
+      });
+    }
+    const routineTargetInput = container.querySelector('#routine-target');
+    if (routineTargetInput) {
+      routineTargetInput.addEventListener('input', (e) => {
+        careState.routineDraftTarget = e.target.value;
+      });
+    }
+
+    const routineDaysAllBtn = container.querySelector('#routine-days-all');
+    if (routineDaysAllBtn) {
+      routineDaysAllBtn.addEventListener('click', () => {
+        careState.routineDraftDays = careState.routineDraftDays.length === 7 ? [] : [1, 2, 3, 4, 5, 6, 0];
+        renderView(container);
+      });
+    }
+    container.querySelectorAll('[data-toggle-day]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const d = Number(btn.dataset.toggleDay);
+        if (careState.routineDraftDays.includes(d)) {
+          careState.routineDraftDays = careState.routineDraftDays.filter((x) => x !== d);
+        } else {
+          careState.routineDraftDays = [...careState.routineDraftDays, d];
+        }
+        renderView(container);
+      });
+    });
+
+    container.querySelectorAll('[data-edit-routine]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const w = ensureWorkouts(careState.data);
+        const r = w.routines.find((item) => item.id === btn.dataset.editRoutine);
+        if (!r) return;
+        careState.editingRoutineId = r.id;
+        careState.routineDraftName = r.name || '';
+        careState.routineDraftTarget = r.target || '';
+        careState.routineDraftDays = Array.isArray(r.days) ? [...r.days] : [];
+        careState.showRoutineEditor = true;
+        renderView(container);
+      });
+    });
+
+    const routineEditCancelBtn = container.querySelector('#routine-edit-cancel');
+    if (routineEditCancelBtn) {
+      routineEditCancelBtn.addEventListener('click', () => {
+        careState.editingRoutineId = null;
+        careState.routineDraftName = '';
+        careState.routineDraftTarget = '';
+        careState.routineDraftDays = [];
+        renderView(container);
+      });
+    }
+
+    container.querySelectorAll('[data-delete-routine]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const rid = btn.dataset.deleteRoutine;
+        if (!window.confirm('이 운동 종목을 목록에서 삭제할까요? (기존 운동 기록은 그대로 유지됩니다)')) return;
+        const w = ensureWorkouts(careState.data);
+        w.routines = w.routines.filter((item) => item.id !== rid);
+        w.routinesUpdatedAt = new Date().toISOString();
+        if (careState.editingRoutineId === rid) {
+          careState.editingRoutineId = null;
+          careState.routineDraftName = '';
+          careState.routineDraftTarget = '';
+          careState.routineDraftDays = [];
+        }
+        if (careState.loggingRoutineId === rid) careState.loggingRoutineId = null;
+        await persistData('운동 종목을 삭제했습니다');
+      });
+    });
+
+    const routineForm = container.querySelector('#care-routine-form');
+    if (routineForm) {
+      routineForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const name = (container.querySelector('#routine-name').value || '').trim();
+        const target = (container.querySelector('#routine-target').value || '').trim();
+        if (!name) {
+          hooks.showToast('운동 이름을 입력해 주세요');
+          return;
+        }
+        const w = ensureWorkouts(careState.data);
+        const days = Array.from(new Set(careState.routineDraftDays)).filter((d) => d >= 0 && d <= 6);
+        const isEditing = Boolean(careState.editingRoutineId);
+        if (isEditing) {
+          w.routines = w.routines.map((item) =>
+            item.id === careState.editingRoutineId ? { ...item, name, target, days } : item
+          );
+        } else {
+          w.routines = [
+            ...w.routines,
+            {
+              id: `r_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+              name,
+              target,
+              days
+            }
+          ];
+        }
+        w.routinesUpdatedAt = new Date().toISOString();
+        careState.editingRoutineId = null;
+        careState.routineDraftName = '';
+        careState.routineDraftTarget = '';
+        careState.routineDraftDays = [];
+        await persistData(isEditing ? '운동 종목을 수정했습니다' : '운동 종목을 추가했습니다');
+      });
+    }
+
+    container.querySelectorAll('[data-open-wlog]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const rid = btn.dataset.openWlog;
+        careState.loggingRoutineId = careState.loggingRoutineId === rid ? null : rid;
+        renderView(container);
+      });
+    });
+
+    const wlogCancelBtn = container.querySelector('#care-wlog-cancel');
+    if (wlogCancelBtn) {
+      wlogCancelBtn.addEventListener('click', () => {
+        careState.loggingRoutineId = null;
+        renderView(container);
+      });
+    }
+
+    const wlogForm = container.querySelector('#care-workout-log-form');
+    if (wlogForm) {
+      wlogForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const rid = wlogForm.dataset.routineId;
+        const w = ensureWorkouts(careState.data);
+        const routine = rid === 'custom' ? null : w.routines.find((item) => item.id === rid);
+        const nameInput = container.querySelector('#wlog-name');
+        const name = routine ? routine.name : (nameInput ? nameInput.value.trim() : '');
+        if (!name) {
+          hooks.showToast('운동 이름을 입력해 주세요');
+          return;
+        }
+        const date = (container.querySelector('#wlog-date').value || '').trim() || getLocalDateStr();
+        const minRaw = (container.querySelector('#wlog-minutes').value || '').trim();
+        const hrRaw = (container.querySelector('#wlog-hr').value || '').trim();
+        const note = (container.querySelector('#wlog-note').value || '').trim();
+
+        const minutes = minRaw && Number(minRaw) > 0 ? Math.round(Number(minRaw)) : null;
+        const maxHr = hrRaw && Number(hrRaw) > 0 ? Math.round(Number(hrRaw)) : null;
+
+        const now = new Date().toISOString();
+        const newLog = {
+          id: `w_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          date,
+          routineId: routine ? routine.id : null,
+          name,
+          minutes,
+          maxHr,
+          note,
+          author: careState.config.author || '엄마',
+          createdAt: now,
+          updatedAt: now
+        };
+        w.logs = [newLog, ...w.logs].sort((a, b) => {
+          if ((b.date || '') !== (a.date || '')) return (b.date || '').localeCompare(a.date || '');
+          return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+        });
+        careState.loggingRoutineId = null;
+        await persistData('운동 기록을 저장했습니다');
+      });
+    }
+
+    container.querySelectorAll('[data-delete-wlog]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const logId = btn.dataset.deleteWlog;
+        if (!window.confirm('이 운동 기록을 삭제할까요?')) return;
+        const w = ensureWorkouts(careState.data);
+        w.logs = w.logs.filter((l) => l.id !== logId);
+        w.deletedLogIds = Array.from(new Set([...w.deletedLogIds, logId]));
+        await persistData('운동 기록을 삭제했습니다');
+      });
+    });
+
+    const wlogMoreBtn = container.querySelector('#care-wlog-more');
+    if (wlogMoreBtn) {
+      wlogMoreBtn.addEventListener('click', () => {
+        careState.workoutLogsLimit += 15;
         renderView(container);
       });
     }

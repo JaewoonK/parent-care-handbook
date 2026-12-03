@@ -84,7 +84,77 @@
       },
       notes: [],
       deletedIds: [],
+      workouts: {
+        routines: [],
+        routinesUpdatedAt: null,
+        logs: [],
+        deletedLogIds: []
+      },
       synthesis: null
+    };
+  }
+
+  function mergeWorkouts(localW, remoteW, localIsNewer) {
+    const lw = localW || { routines: [], logs: [], deletedLogIds: [] };
+    const rw = remoteW || { routines: [], logs: [], deletedLogIds: [] };
+
+    const deletedSet = new Set([
+      ...(Array.isArray(lw.deletedLogIds) ? lw.deletedLogIds : []),
+      ...(Array.isArray(rw.deletedLogIds) ? rw.deletedLogIds : [])
+    ]);
+
+    const logMap = new Map();
+    const allLogs = [
+      ...(Array.isArray(rw.logs) ? rw.logs : []),
+      ...(Array.isArray(lw.logs) ? lw.logs : [])
+    ];
+    for (const log of allLogs) {
+      if (!log || !log.id || deletedSet.has(log.id)) continue;
+      const existing = logMap.get(log.id);
+      if (!existing) {
+        logMap.set(log.id, log);
+      } else {
+        const exTs = new Date(existing.updatedAt || existing.createdAt || 0).getTime();
+        const inTs = new Date(log.updatedAt || log.createdAt || 0).getTime();
+        if (inTs >= exTs) logMap.set(log.id, log);
+      }
+    }
+
+    const mergedLogs = Array.from(logMap.values()).sort((a, b) => {
+      if ((b.date || '') !== (a.date || '')) return (b.date || '').localeCompare(a.date || '');
+      return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+    });
+
+    const hasLocalRoutines = Boolean(localW && Array.isArray(localW.routines));
+    const hasRemoteRoutines = Boolean(remoteW && Array.isArray(remoteW.routines));
+    const localRoutinesTs = lw.routinesUpdatedAt ? new Date(lw.routinesUpdatedAt).getTime() : 0;
+    const remoteRoutinesTs = rw.routinesUpdatedAt ? new Date(rw.routinesUpdatedAt).getTime() : 0;
+
+    let routines = [];
+    let routinesUpdatedAt = null;
+    if (localRoutinesTs || remoteRoutinesTs) {
+      if (localRoutinesTs >= remoteRoutinesTs) {
+        routines = hasLocalRoutines ? lw.routines : (hasRemoteRoutines ? rw.routines : []);
+        routinesUpdatedAt = lw.routinesUpdatedAt || rw.routinesUpdatedAt || null;
+      } else {
+        routines = hasRemoteRoutines ? rw.routines : (hasLocalRoutines ? lw.routines : []);
+        routinesUpdatedAt = rw.routinesUpdatedAt || lw.routinesUpdatedAt || null;
+      }
+    } else if (hasLocalRoutines && lw.routines.length > 0 && (!hasRemoteRoutines || rw.routines.length === 0)) {
+      routines = lw.routines;
+    } else if (hasRemoteRoutines && rw.routines.length > 0 && (!hasLocalRoutines || lw.routines.length === 0)) {
+      routines = rw.routines;
+    } else {
+      routines = localIsNewer
+        ? (hasLocalRoutines ? lw.routines : (hasRemoteRoutines ? rw.routines : []))
+        : (hasRemoteRoutines ? rw.routines : (hasLocalRoutines ? lw.routines : []));
+    }
+
+    return {
+      routines,
+      routinesUpdatedAt,
+      logs: mergedLogs,
+      deletedLogIds: Array.from(deletedSet)
     };
   }
 
@@ -123,7 +193,8 @@
 
     const localTs = new Date(localData.updatedAt || 0).getTime();
     const remoteTs = new Date(remoteData.updatedAt || 0).getTime();
-    const newer = localTs >= remoteTs ? localData : remoteData;
+    const localIsNewer = localTs >= remoteTs;
+    const newer = localIsNewer ? localData : remoteData;
 
     const localSynTs = localData.synthesis ? new Date(localData.synthesis.generatedAt || 0).getTime() : 0;
     const remoteSynTs = remoteData.synthesis ? new Date(remoteData.synthesis.generatedAt || 0).getTime() : 0;
@@ -135,6 +206,7 @@
       profile: newer.profile || localData.profile || remoteData.profile,
       notes: mergedNotes,
       deletedIds: Array.from(deletedSet),
+      workouts: mergeWorkouts(localData.workouts, remoteData.workouts, localIsNewer),
       synthesis: latestSynthesis || null
     };
   }

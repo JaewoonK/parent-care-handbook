@@ -187,7 +187,7 @@
   async function transcribeAudio(blob, mimeType, cfg) {
     if (!cfg.apiKey) throw new Error('설정에서 AI API 키를 먼저 입력해 주세요.');
 
-    const glossary = '당화혈색소, 공복혈당, 식후혈당, 당뇨 전단계, 근감소증, 근손실, 단백질, 거꾸로 식사법, 골밀도, 보행속도, 페리틴, 비타민B12, 비타민D, 갑상선, PET, CT, 주의집중력, 치매안심센터, 주간보호센터, 장기요양, 가족휴가제, 활동지원사, 요양보호사, 세라밴드';
+    const glossary = '당화혈색소, 공복혈당, 식후혈당, 당뇨 전단계, 근감소증, 근손실, 단백질, 거꾸로 식사법, 골밀도, 보행속도, 심박수, 실내자전거, 수영, 근력운동, 페리틴, 비타민B12, 비타민D, 갑상선, PET, CT, 주의집중력, 치매안심센터, 주간보호센터, 장기요양, 가족휴가제, 활동지원사, 요양보호사, 세라밴드';
 
     if (cfg.provider === 'openai') {
       const formData = new FormData();
@@ -273,6 +273,45 @@
       .join('\n');
   }
 
+  function formatDaysKo(days) {
+    const names = ['일', '월', '화', '수', '목', '금', '토'];
+    const arr = Array.isArray(days) ? days.filter((d) => d >= 0 && d <= 6) : [];
+    if (arr.length === 0) return '자유';
+    if (arr.length === 7) return '매일';
+    const order = [1, 2, 3, 4, 5, 6, 0];
+    return order.filter((d) => arr.includes(d)).map((d) => names[d]).join('·');
+  }
+
+  function formatWorkoutsForPrompt(workouts, limit) {
+    const w = workouts || {};
+    const routines = Array.isArray(w.routines) ? w.routines : [];
+    const logs = Array.isArray(w.logs) ? w.logs : [];
+    if (routines.length === 0 && logs.length === 0) return '(운동 루틴/기록 없음)';
+
+    const lines = [];
+    if (routines.length > 0) {
+      lines.push('등록 루틴:');
+      for (const r of routines) {
+        const parts = [r.name || '운동', formatDaysKo(r.days)];
+        if (r.target) parts.push(`목표: ${r.target}`);
+        lines.push(`- ${parts.join(' · ')}`);
+      }
+    }
+
+    if (logs.length > 0) {
+      const recent = logs.slice(0, limit || 30).slice().reverse();
+      lines.push(`최근 운동 기록 (총 ${logs.length}건 중 최근 ${recent.length}건):`);
+      for (const l of recent) {
+        const parts = [l.date || (l.createdAt || '').slice(0, 10), l.name || '운동'];
+        if (l.minutes) parts.push(`${l.minutes}분`);
+        if (l.maxHr) parts.push(`최고심박 ${l.maxHr}bpm`);
+        if (l.note) parts.push(l.note);
+        lines.push(`- ${parts.join(' · ')}`);
+      }
+    }
+    return lines.join('\n');
+  }
+
   async function synthesizeCareGuide(careData, allSections, cfg) {
     if (!cfg.apiKey) throw new Error('설정에서 AI API 키를 먼저 입력해 주세요.');
 
@@ -281,6 +320,7 @@
     const label = p.label || '어머니';
     const allNotes = Array.isArray(careData.notes) ? careData.notes : [];
     const formattedNotes = formatNotesForPrompt(allNotes, 80);
+    const formattedWorkouts = formatWorkoutsForPrompt(careData && careData.workouts, 30);
     const catalog = buildTopicCatalog(allSections).join('\n');
 
     const prompt = `당신은 대한노인의학회, 대한당뇨병학회, 대한치매학회, 국민건강보험공단 기준을 바탕으로 한국에 계신 60대 부모님 건강과 가족 돌봄을 실용적이고 간결하게 정리하는 에이전트입니다.
@@ -290,6 +330,9 @@
 - 대상: ${label} (${p.ageInfo || '60대'})
 - 건강/검사/복용약 메모: ${p.healthBasics || '없음'}
 - 돌봄/생활 환경: ${p.careContext || '없음'}
+
+[운동 루틴 & 최근 운동 기록]
+${formattedWorkouts}
 
 [가족 누적 기록 (총 ${allNotes.length}건 중 최근 80건, 오래된 순)]
 ${formattedNotes || '(아직 기록 없음 — 기본 프로필을 바탕으로 지금 챙길 핵심을 정리해 주세요.)'}
@@ -393,6 +436,7 @@ ${catalog}
     const todayStr = new Date().toISOString().slice(0, 10);
     const p = (careData && careData.profile) || {};
     const formattedNotes = formatNotesForPrompt(careData && careData.notes, 50);
+    const formattedWorkouts = formatWorkoutsForPrompt(careData && careData.workouts, 20);
 
     const prompt = `당신은 대한노인의학회, 대한당뇨병학회, 대한치매학회, 국민건강보험공단 기준을 최우선으로 참고해 한국에 계신 60대 부모님 건강과 가족 돌봄 질문에 답하는 AI입니다.
 의학적 기준이 명확한 내용은 공신력 있는 의학 지침을 최우선으로 하고, 일상적인 식단·운동·간병·돌봄 요령은 현실적인 실전 노하우도 균형 있게 참고하세요.
@@ -402,6 +446,9 @@ ${catalog}
 - 대상: ${p.label || '어머니'} (${p.ageInfo || '60대'})
 - 건강/검사/복용약: ${p.healthBasics || '없음'}
 - 돌봄/생활 환경: ${p.careContext || '없음'}
+
+[운동 루틴 & 최근 운동 기록]
+${formattedWorkouts}
 
 [가족 누적 기록 (최근 50건, 오래된 순)]
 ${formattedNotes || '(기록 없음)'}

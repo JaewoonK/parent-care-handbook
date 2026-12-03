@@ -260,17 +260,17 @@ textarea {
 
 .stage-list {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 6px;
 }
 
 .stage-btn {
-  text-align: left;
-  padding: 8px 10px;
+  text-align: center;
+  padding: 8px 6px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--bg);
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--ink-secondary);
   cursor: pointer;
@@ -546,10 +546,29 @@ textarea {
   padding: 14px 16px;
 }
 
+.toc-card.is-priority {
+  grid-column: 1 / -1;
+  border-color: rgba(31, 83, 69, 0.35);
+  border-left: 3.5px solid var(--accent);
+}
+
 .toc-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   margin-bottom: 9px;
   padding-bottom: 7px;
   border-bottom: 1px solid var(--border);
+}
+
+.toc-priority-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-bg);
+  color: var(--accent);
 }
 
 .toc-card-title {
@@ -1492,6 +1511,213 @@ textarea {
   color: var(--ink-secondary);
 }
 
+/* Care Subtabs & Vitals (BP / LDL) */
+.care-subtabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 20px;
+  padding: 4px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.care-subtab {
+  padding: 9px 10px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+
+.care-subtab.active {
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.vital-summary-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.vital-tile {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3.5px solid var(--border-strong);
+  border-radius: var(--radius);
+  padding: 13px 15px;
+}
+
+.vital-tile.is-ok {
+  border-left-color: var(--accent);
+}
+
+.vital-tile.is-warn {
+  border-left-color: #a67824;
+}
+
+.vital-tile.is-high,
+.vital-tile.is-danger {
+  border-left-color: var(--danger);
+}
+
+.vital-tile-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  margin-bottom: 4px;
+}
+
+.vital-tile-val {
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.vital-tile-empty {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.vital-unit {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+}
+
+.vital-tile-sub {
+  margin-top: 6px;
+  font-size: 0.8rem;
+  color: var(--ink-secondary);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  line-height: 1.45;
+}
+
+.vital-badge {
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 4px;
+}
+
+.vital-badge.is-ok {
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.vital-badge.is-warn {
+  background: #f7f1e0;
+  color: #825b14;
+}
+
+.vital-badge.is-high,
+.vital-badge.is-danger {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.vital-delta {
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+.vital-delta.is-good {
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.vital-delta.is-bad {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.bp-slot-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.bp-date-input {
+  width: auto !important;
+  padding: 5px 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  font-size: 0.84rem;
+}
+
+.bp-input-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+}
+
+.bp-input-grid input {
+  font-size: 1.05rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.bp-bottom-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.bp-note-input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  font-size: 0.88rem;
+  outline: none;
+}
+
+.bp-note-input:focus {
+  border-color: var(--accent);
+  background: var(--surface);
+}
+
+.bp-val {
+  font-variant-numeric: tabular-nums;
+}
+
+.bp-val.is-ok {
+  color: var(--accent);
+}
+
+.bp-val.is-warn {
+  color: #825b14;
+}
+
+.bp-val.is-high,
+.bp-val.is-danger {
+  color: var(--danger);
+}
+
 /* Pager & Disclaimer */
 .article-pager {
   display: flex;
@@ -1646,8 +1872,14 @@ textarea {
 
   .toc-grid,
   .care-grid-2,
+  .vital-summary-grid,
   .workout-log-grid {
     grid-template-columns: 1fr;
+  }
+
+  .bp-bottom-row {
+    flex-direction: column;
+    align-items: stretch;
   }
 
   .workout-empty {

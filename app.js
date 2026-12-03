@@ -34,7 +34,7 @@
 
   let state = {
     view: 'home', // 'home' | 'topic' | 'family'
-    secId: getSections()[0] ? getSections()[0].id : 'nutrition',
+    secId: getSections()[0] ? getSections()[0].id : 'vascular',
     topicId: getSections()[0] && getSections()[0].topics[0] ? getSections()[0].topics[0].id : '',
     mythFilter: 'all',
     readSet: loadReadSet(),
@@ -266,18 +266,15 @@
     }).join('');
 
     els.activeSectionHeading.textContent = activeSec.title;
-    const countable = activeSec.topics.filter((t) => !t.isMythIndex);
-    const readCount = countable.filter((t) => state.readSet.has(topicKey(activeSec.id, t.id))).length;
-    els.sectionProgress.textContent = countable.length > 0 ? `${readCount}/${countable.length} 읽음` : '';
+    if (els.sectionProgress) els.sectionProgress.textContent = '';
 
     els.topicList.innerHTML = activeSec.topics.map((topic) => {
       const isActive = state.view === 'topic' && topic.id === state.topicId;
-      const isRead = state.readSet.has(topicKey(activeSec.id, topic.id));
       return `
         <li>
           <button
             type="button"
-            class="topic-btn ${isActive ? 'active' : ''} ${isRead ? 'is-read' : ''}"
+            class="topic-btn ${isActive ? 'active' : ''}"
             data-sec="${escapeHtml(activeSec.id)}"
             data-topic="${escapeHtml(topic.id)}"
           >
@@ -299,60 +296,57 @@
       ? `
         <button type="button" class="home-care-bar" data-open-family="1">
           <div class="home-care-main">
-            <div class="home-care-title">${escapeHtml(summary.label)} 건강 기록${summary.ageInfo ? ` · ${escapeHtml(summary.ageInfo)}` : ''}</div>
-            ${summary.nextUpcoming ? `<div class="home-care-next">곧 챙길 것: ${escapeHtml(summary.nextUpcoming)}</div>` : ''}
+            <div class="home-care-title">${escapeHtml(summary.label)} 혈압 · 수치 · 운동 기록</div>
+            ${summary.nextUpcoming ? `<div class="home-care-next">${escapeHtml(summary.nextUpcoming)}</div>` : ''}
           </div>
-          <span class="home-care-cta">기록·AI 질문 열기 →</span>
+          <span class="home-care-cta">기록 열기 →</span>
         </button>
       `
       : `
         <button type="button" class="home-care-bar is-locked" data-open-family="1">
           <div class="home-care-main">
-            <div class="home-care-title" style="font-weight:600">우리 가족 비공개 건강 기록 · AI 질문 연결하기 →</div>
+            <div class="home-care-title" style="font-weight:600">우리 가족 혈압 · 수치 · 운동 기록 열기 →</div>
           </div>
         </button>
       `;
 
     els.article.innerHTML = `
       <div class="home-header">
-        <div class="breadcrumb">부모님 건강 핸드북 · 전체 목차</div>
-        <h1 class="article-title" style="margin:6px 0 0">목차</h1>
-        <p class="home-sub">보고 싶은 주제를 눌러 한 화면씩 편하게 보세요. 글씨가 작으면 상단 <strong>가+</strong> 버튼을 누르세요.</p>
+        <h1 class="article-title" style="margin:0">부모님 건강 핸드북</h1>
+        <p class="home-sub">혈압 · LDL · 뇌졸중 예방 핵심 가이드. 글씨가 작으면 상단 <strong>가+</strong>를 누르세요.</p>
       </div>
 
       ${familyBar}
 
       <div class="toc-grid">
         ${getSections().map((sec) => `
-          <section class="toc-card">
+          <section class="toc-card ${sec.priority ? 'is-priority' : ''}">
             <div class="toc-card-head">
               <span class="toc-card-title">${escapeHtml(sec.title)}</span>
+              ${sec.priority ? `<span class="toc-priority-badge">최우선</span>` : ''}
             </div>
             <ul class="toc-list">
-              ${sec.topics.map((topic) => {
-                const isRead = state.readSet.has(topicKey(sec.id, topic.id));
-                return `
-                  <li>
-                    <button
-                      type="button"
-                      class="toc-link ${isRead ? 'is-read' : ''}"
-                      data-jump-sec="${escapeHtml(sec.id)}"
-                      data-jump-topic="${escapeHtml(topic.id)}"
-                    >
-                      <span class="topic-dot" aria-hidden="true"></span>
-                      <span>${escapeHtml(topic.title)}</span>
-                    </button>
-                  </li>
-                `;
-              }).join('')}
+              ${sec.topics.map((topic) => `
+                <li>
+                  <button
+                    type="button"
+                    class="toc-link"
+                    data-jump-sec="${escapeHtml(sec.id)}"
+                    data-jump-topic="${escapeHtml(topic.id)}"
+                  >
+                    <span class="topic-dot" aria-hidden="true"></span>
+                    <span>${escapeHtml(topic.title)}</span>
+                  </button>
+                </li>
+              `).join('')}
             </ul>
           </section>
         `).join('')}
       </div>
 
       <footer class="disclaimer">
-        대한노인의학회 · 대한당뇨병학회 · 대한치매학회 · 국민건강보험공단 기준을 바탕으로 정리한 가족 참고용 요약입니다.
-        개별 질환·복용 약·응급 증상은 반드시 담당 전문의 진료를 우선합니다.
+        대한고혈압학회 · 대한지질·동맥경화학회 · 대한뇌졸중학회 · 대한노인의학회 기준을 바탕으로 정리한 가족 참고용 요약입니다.
+        개별 약물 처방·용량 조절 및 응급 증상은 반드시 담당 전문의 진료를 우선합니다.
       </footer>
     `;
   }
@@ -517,11 +511,6 @@
         <div class="article-actions">
           ${!topic.isMythIndex ? `<button type="button" id="btn-copy-summary" class="action-btn">요약 복사</button>` : ''}
           <button type="button" id="btn-copy-link" class="action-btn">링크 복사</button>
-          ${!topic.isMythIndex ? `
-            <button type="button" id="btn-toggle-read" class="action-btn ${isRead ? 'is-active' : ''}">
-              ${isRead ? '✓ 읽음' : '읽음 표시'}
-            </button>
-          ` : ''}
         </div>
       </div>
 
@@ -564,8 +553,8 @@
       </nav>
 
       <footer class="disclaimer">
-        대한노인의학회 · 대한당뇨병학회 · 대한치매학회 · 국민건강보험공단 기준을 바탕으로 정리한 가족 참고용 요약입니다.
-        개별 질환·복용 약·응급 증상은 반드시 담당 전문의 진료를 우선합니다.
+        대한고혈압학회 · 대한지질·동맥경화학회 · 대한뇌졸중학회 · 대한노인의학회 기준을 바탕으로 정리한 가족 참고용 요약입니다.
+        개별 약물 처방·용량 조절 및 응급 증상은 반드시 담당 전문의 진료를 우선합니다.
       </footer>
     `;
 

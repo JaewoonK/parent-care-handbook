@@ -187,7 +187,7 @@
   async function transcribeAudio(blob, mimeType, cfg) {
     if (!cfg.apiKey) throw new Error('설정에서 AI API 키를 먼저 입력해 주세요.');
 
-    const glossary = '당화혈색소, 공복혈당, 식후혈당, 당뇨 전단계, 근감소증, 근손실, 단백질, 거꾸로 식사법, 골밀도, 보행속도, 심박수, 실내자전거, 수영, 근력운동, 페리틴, 비타민B12, 비타민D, 갑상선, PET, CT, 주의집중력, 치매안심센터, 주간보호센터, 장기요양, 가족휴가제, 활동지원사, 요양보호사, 세라밴드';
+    const glossary = '고혈압, 수축기혈압, 이완기혈압, 가정혈압, 백의고혈압, 콜레스테롤, LDL, HDL, 중성지방, 이상지질혈증, 스타틴, 혈압약, 뇌졸중, 경동맥초음파, 당화혈색소, 공복혈당, 근감소증, 단백질, 심박수, 실내자전거, 수영, 근력운동, 골밀도, 갑상선';
 
     if (cfg.provider === 'openai') {
       const formData = new FormData();
@@ -312,6 +312,52 @@
     return lines.join('\n');
   }
 
+  function formatVitalsForPrompt(vitals) {
+    const v = vitals || {};
+    const bpLogs = Array.isArray(v.bpLogs) ? v.bpLogs : [];
+    const labLogs = Array.isArray(v.labLogs) ? v.labLogs : [];
+    if (bpLogs.length === 0 && labLogs.length === 0) return '(혈압·혈액검사 기록 없음)';
+
+    const lines = [];
+    if (bpLogs.length > 0) {
+      const cutoff = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
+      const recent7 = bpLogs.filter((b) => (b.date || '') >= cutoff);
+      if (recent7.length > 0) {
+        const avgSys = Math.round(recent7.reduce((s, x) => s + Number(x.sys || 0), 0) / recent7.length);
+        const avgDia = Math.round(recent7.reduce((s, x) => s + Number(x.dia || 0), 0) / recent7.length);
+        lines.push(`최근 7일 가정혈압 평균 (${recent7.length}회): ${avgSys}/${avgDia} mmHg`);
+      }
+      const latest20 = bpLogs.slice(0, 20).slice().reverse();
+      lines.push(`최근 혈압 기록 (${latest20.length}건):`);
+      for (const b of latest20) {
+        const slotKo = b.slot === 'morning' ? '아침' : b.slot === 'evening' ? '저녁' : '기타';
+        const parts = [`${b.date} ${slotKo}`, `${b.sys}/${b.dia}`];
+        if (b.pulse) parts.push(`맥박 ${b.pulse}`);
+        if (b.note) parts.push(b.note);
+        lines.push(`- ${parts.join(' · ')}`);
+      }
+    }
+
+    if (labLogs.length > 0) {
+      const latest5 = labLogs.slice(0, 5).slice().reverse();
+      lines.push(`혈액검사·체중 추이 (${latest5.length}건):`);
+      for (const l of latest5) {
+        const parts = [l.date || '날짜미상'];
+        if (l.ldl != null) parts.push(`LDL ${l.ldl}`);
+        if (l.totalChol != null) parts.push(`총콜 ${l.totalChol}`);
+        if (l.hdl != null) parts.push(`HDL ${l.hdl}`);
+        if (l.tg != null) parts.push(`중성지방 ${l.tg}`);
+        if (l.glucose != null) parts.push(`공복혈당 ${l.glucose}`);
+        if (l.hba1c != null) parts.push(`HbA1c ${l.hba1c}%`);
+        if (l.weight != null) parts.push(`체중 ${l.weight}kg`);
+        if (l.note) parts.push(l.note);
+        lines.push(`- ${parts.join(' · ')}`);
+      }
+    }
+
+    return lines.join('\n');
+  }
+
   async function synthesizeCareGuide(careData, allSections, cfg) {
     if (!cfg.apiKey) throw new Error('설정에서 AI API 키를 먼저 입력해 주세요.');
 
@@ -321,15 +367,19 @@
     const allNotes = Array.isArray(careData.notes) ? careData.notes : [];
     const formattedNotes = formatNotesForPrompt(allNotes, 80);
     const formattedWorkouts = formatWorkoutsForPrompt(careData && careData.workouts, 30);
+    const formattedVitals = formatVitalsForPrompt(careData && careData.vitals);
     const catalog = buildTopicCatalog(allSections).join('\n');
 
-    const prompt = `당신은 대한노인의학회, 대한당뇨병학회, 대한치매학회, 국민건강보험공단 기준을 바탕으로 한국에 계신 60대 부모님 건강과 가족 돌봄을 실용적이고 간결하게 정리하는 에이전트입니다.
+    const prompt = `당신은 대한고혈압학회, 대한지질·동맥경화학회, 대한뇌졸중학회, 대한노인의학회 기준을 바탕으로 한국에 계신 60대 부모님의 심뇌혈관(혈압·LDL) 예방과 건강 관리를 실용적이고 간결하게 정리하는 에이전트입니다.
 
 [오늘 날짜] ${todayStr}
 [기본 프로필]
 - 대상: ${label} (${p.ageInfo || '60대'})
 - 건강/검사/복용약 메모: ${p.healthBasics || '없음'}
 - 돌봄/생활 환경: ${p.careContext || '없음'}
+
+[가정혈압 & 혈액검사 수치]
+${formattedVitals}
 
 [운동 루틴 & 최근 운동 기록]
 ${formattedWorkouts}
@@ -354,14 +404,14 @@ ${catalog}
       "timing": "예: 이번 주 / 다음 내과 방문 / 1년 추적",
       "title": "곧 챙길 일정·검사·질문 제목 (15자 내외)",
       "detail": "구체적으로 준비하거나 의사에게 물어볼 내용 1~2문장",
-      "relatedTopic": "checkups/fatigue-labs 또는 null"
+      "relatedTopic": "vascular/bp-and-meds 또는 null"
     }
   ],
   "actionPoints": [
     {
       "title": "맞춤 실천 포인트 제목 (15자 내외)",
       "detail": "기록을 반영한 구체적 식사·운동·휴식 행동 1~2문장",
-      "relatedTopic": "nutrition/protein-digestion 또는 null"
+      "relatedTopic": "vascular/ldl-cholesterol 또는 null"
     }
   ],
   "topicNotes": {
@@ -437,15 +487,19 @@ ${catalog}
     const p = (careData && careData.profile) || {};
     const formattedNotes = formatNotesForPrompt(careData && careData.notes, 50);
     const formattedWorkouts = formatWorkoutsForPrompt(careData && careData.workouts, 20);
+    const formattedVitals = formatVitalsForPrompt(careData && careData.vitals);
 
-    const prompt = `당신은 대한노인의학회, 대한당뇨병학회, 대한치매학회, 국민건강보험공단 기준을 최우선으로 참고해 한국에 계신 60대 부모님 건강과 가족 돌봄 질문에 답하는 AI입니다.
-의학적 기준이 명확한 내용은 공신력 있는 의학 지침을 최우선으로 하고, 일상적인 식단·운동·간병·돌봄 요령은 현실적인 실전 노하우도 균형 있게 참고하세요.
+    const prompt = `당신은 대한고혈압학회, 대한지질·동맥경화학회, 대한뇌졸중학회, 대한노인의학회 기준을 최우선으로 참고해 한국에 계신 60대 부모님 건강 질문에 답하는 AI입니다.
+의학적 기준이 명확한 내용(혈압·LDL·약물·응급)은 공신력 있는 의학 지침을 최우선으로 하고, 일상적인 식단·운동 요령은 현실적인 실전 노하우도 균형 있게 참고하세요.
 
 [오늘 날짜] ${todayStr}
 [기본 프로필]
 - 대상: ${p.label || '어머니'} (${p.ageInfo || '60대'})
 - 건강/검사/복용약: ${p.healthBasics || '없음'}
 - 돌봄/생활 환경: ${p.careContext || '없음'}
+
+[가정혈압 & 혈액검사 수치]
+${formattedVitals}
 
 [운동 루틴 & 최근 운동 기록]
 ${formattedWorkouts}

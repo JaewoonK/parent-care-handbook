@@ -90,6 +90,12 @@
         logs: [],
         deletedLogIds: []
       },
+      vitals: {
+        bpLogs: [],
+        deletedBpIds: [],
+        labLogs: [],
+        deletedLabIds: []
+      },
       synthesis: null
     };
   }
@@ -158,6 +164,50 @@
     };
   }
 
+  function mergeTimestampedList(localList, remoteList, deletedSet) {
+    const map = new Map();
+    const combined = [
+      ...(Array.isArray(remoteList) ? remoteList : []),
+      ...(Array.isArray(localList) ? localList : [])
+    ];
+    for (const item of combined) {
+      if (!item || !item.id || deletedSet.has(item.id)) continue;
+      const existing = map.get(item.id);
+      if (!existing) {
+        map.set(item.id, item);
+      } else {
+        const exTs = new Date(existing.updatedAt || existing.createdAt || 0).getTime();
+        const inTs = new Date(item.updatedAt || item.createdAt || 0).getTime();
+        if (inTs >= exTs) map.set(item.id, item);
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => {
+      if ((b.date || '') !== (a.date || '')) return (b.date || '').localeCompare(a.date || '');
+      return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+    });
+  }
+
+  function mergeVitals(localV, remoteV) {
+    const lv = localV || { bpLogs: [], deletedBpIds: [], labLogs: [], deletedLabIds: [] };
+    const rv = remoteV || { bpLogs: [], deletedBpIds: [], labLogs: [], deletedLabIds: [] };
+
+    const deletedBpSet = new Set([
+      ...(Array.isArray(lv.deletedBpIds) ? lv.deletedBpIds : []),
+      ...(Array.isArray(rv.deletedBpIds) ? rv.deletedBpIds : [])
+    ]);
+    const deletedLabSet = new Set([
+      ...(Array.isArray(lv.deletedLabIds) ? lv.deletedLabIds : []),
+      ...(Array.isArray(rv.deletedLabIds) ? rv.deletedLabIds : [])
+    ]);
+
+    return {
+      bpLogs: mergeTimestampedList(lv.bpLogs, rv.bpLogs, deletedBpSet),
+      deletedBpIds: Array.from(deletedBpSet),
+      labLogs: mergeTimestampedList(lv.labLogs, rv.labLogs, deletedLabSet),
+      deletedLabIds: Array.from(deletedLabSet)
+    };
+  }
+
   function mergeCareData(localData, remoteData) {
     if (!remoteData) return localData;
     if (!localData) return remoteData;
@@ -207,6 +257,7 @@
       notes: mergedNotes,
       deletedIds: Array.from(deletedSet),
       workouts: mergeWorkouts(localData.workouts, remoteData.workouts, localIsNewer),
+      vitals: mergeVitals(localData.vitals, remoteData.vitals),
       synthesis: latestSynthesis || null
     };
   }

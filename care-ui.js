@@ -1158,7 +1158,7 @@
         <div class="workout-sec-head">
           <h2 class="block-heading" style="margin:0;border:none;padding:0">가정혈압 기록</h2>
           <div class="workout-head-right">
-            <button type="button" class="care-text-btn" data-care-jump="vascular/home-monitoring">재는 법 보기 →</button>
+            <button type="button" class="care-text-btn" data-care-jump="vascular/core-checks">재는 법 보기 →</button>
           </div>
         </div>
         <div class="nav-divider" style="margin:8px 0 12px"></div>

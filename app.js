@@ -423,6 +423,45 @@
     if (topic.isMythIndex) {
       bodyHtml = renderMythIndex();
     } else {
+      if (topic.charts && topic.charts.length > 0) {
+        bodyHtml += `
+          <section class="block">
+            <h2 class="block-heading">핵심 논문 · 통계로 보는 근거</h2>
+            <div class="chart-list">
+              ${topic.charts.map((ch) => `
+                <div class="chart-card">
+                  <div class="chart-title">${escapeHtml(ch.title)}</div>
+                  ${ch.caption ? `<p class="chart-caption">${escapeHtml(ch.caption)}</p>` : ''}
+                  <div class="chart-groups">
+                    ${(ch.groups || []).map((g) => `
+                      <div class="chart-group">
+                        <div class="chart-group-label">${escapeHtml(g.label)}</div>
+                        ${(g.bars || []).map((b) => {
+                          const pct = Math.max(4, Math.min(100, Math.round((Number(b.value) / (ch.max || 100)) * 100)));
+                          return `
+                            <div class="chart-bar-row">
+                              <div class="chart-bar-meta">
+                                <span class="chart-bar-name">${escapeHtml(b.name)}</span>
+                                <strong class="chart-bar-val is-${escapeHtml(b.tone || 'ok')}">${escapeHtml(b.display)}</strong>
+                              </div>
+                              <div class="chart-track">
+                                <div class="chart-fill is-${escapeHtml(b.tone || 'ok')}" style="width:${pct}%"></div>
+                              </div>
+                            </div>
+                          `;
+                        }).join('')}
+                      </div>
+                    `).join('')}
+                  </div>
+                  ${ch.footnote ? `<div class="chart-footnote">${escapeHtml(ch.footnote)}</div>` : ''}
+                  ${ch.source ? `<div class="chart-source">출처: ${escapeHtml(ch.source)}</div>` : ''}
+                </div>
+              `).join('')}
+            </div>
+          </section>
+        `;
+      }
+
       if (topic.myths && topic.myths.length > 0) {
         bodyHtml += `
           <section class="block">
@@ -593,6 +632,11 @@
   // Search
   function getCorpus(topic) {
     const parts = [topic.title, topic.tldr];
+    if (topic.charts) {
+      for (const c of topic.charts) {
+        parts.push(c.title, c.caption || '', c.footnote || '', c.source || '');
+      }
+    }
     if (topic.myths) for (const m of topic.myths) parts.push(m.myth, m.fact);
     if (topic.metrics) for (const m of topic.metrics) parts.push(m.label, m.value);
     if (topic.sections) for (const s of topic.sections) parts.push(s.heading, ...s.items);

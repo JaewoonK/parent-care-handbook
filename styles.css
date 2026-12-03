@@ -729,6 +729,139 @@ textarea {
   line-height: 1.5;
 }
 
+/* Evidence Charts */
+.chart-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.chart-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 15px 16px;
+}
+
+.chart-title {
+  font-size: 0.96rem;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.chart-caption {
+  margin: 0 0 12px;
+  font-size: 0.88rem;
+  color: var(--ink-secondary);
+  line-height: 1.55;
+}
+
+.chart-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.chart-group {
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+}
+
+.chart-group:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+
+.chart-group-label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+  margin-bottom: 6px;
+}
+
+.chart-bar-row + .chart-bar-row {
+  margin-top: 7px;
+}
+
+.chart-bar-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.86rem;
+  margin-bottom: 3px;
+}
+
+.chart-bar-name {
+  color: var(--ink-secondary);
+}
+
+.chart-bar-val {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.chart-bar-val.is-ok {
+  color: var(--accent);
+}
+
+.chart-bar-val.is-warn {
+  color: #825b14;
+}
+
+.chart-bar-val.is-danger {
+  color: var(--danger);
+}
+
+.chart-bar-val.is-muted {
+  color: var(--ink-muted);
+}
+
+.chart-track {
+  width: 100%;
+  height: 11px;
+  background: var(--surface-subtle);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.chart-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+
+.chart-fill.is-ok {
+  background: var(--accent);
+}
+
+.chart-fill.is-warn {
+  background: #c59536;
+}
+
+.chart-fill.is-danger {
+  background: var(--danger);
+}
+
+.chart-fill.is-muted {
+  background: #9ca3af;
+}
+
+.chart-footnote {
+  margin-top: 11px;
+  padding: 8px 10px;
+  border-radius: 5px;
+  background: var(--bg);
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
+  line-height: 1.55;
+}
+
+.chart-source {
+  margin-top: 8px;
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+}
+
 .guide-group + .guide-group {
   margin-top: 20px;
 }

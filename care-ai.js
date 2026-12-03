@@ -404,14 +404,14 @@ ${catalog}
       "timing": "예: 이번 주 / 다음 내과 방문 / 1년 추적",
       "title": "곧 챙길 일정·검사·질문 제목 (15자 내외)",
       "detail": "구체적으로 준비하거나 의사에게 물어볼 내용 1~2문장",
-      "relatedTopic": "vascular/bp-and-meds 또는 null"
+      "relatedTopic": "vascular/core-checks 또는 null"
     }
   ],
   "actionPoints": [
     {
       "title": "맞춤 실천 포인트 제목 (15자 내외)",
       "detail": "기록을 반영한 구체적 식사·운동·휴식 행동 1~2문장",
-      "relatedTopic": "vascular/ldl-cholesterol 또는 null"
+      "relatedTopic": "vascular/meds-myths 또는 null"
     }
   ],
   "topicNotes": {

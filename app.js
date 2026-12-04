@@ -162,6 +162,7 @@
       for (const m of topic.myths) {
         lines.push(`- 오해: ${m.myth}`);
         lines.push(`  → 팩트: ${m.fact}`);
+        if (m.source) lines.push(`  (근거: ${m.source})`);
       }
     }
     if (topic.metrics && topic.metrics.length > 0) {
@@ -364,7 +365,8 @@
             topicId: t.id,
             topicTitle: t.title,
             myth: m.myth,
-            fact: m.fact
+            fact: m.fact,
+            source: m.source || ''
           });
         }
       }
@@ -399,6 +401,7 @@
               <span class="badge badge-fact">팩트</span>
               <span class="fact-text">${escapeHtml(item.fact)}</span>
             </div>
+            ${item.source ? `<div class="myth-source">근거: ${escapeHtml(item.source)}</div>` : ''}
             <button type="button" class="myth-source-link" data-jump-sec="${escapeHtml(item.secId)}" data-jump-topic="${escapeHtml(item.topicId)}">
               ${escapeHtml(item.secShort)} · ${escapeHtml(item.topicTitle)} 자세히 보기 →
             </button>
@@ -477,6 +480,7 @@
                     <span class="badge badge-fact">팩트</span>
                     <span class="fact-text">${escapeHtml(m.fact)}</span>
                   </div>
+                  ${m.source ? `<div class="myth-source">근거: ${escapeHtml(m.source)}</div>` : ''}
                 </div>
               `).join('')}
             </div>

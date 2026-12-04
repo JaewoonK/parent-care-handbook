@@ -662,6 +662,15 @@ textarea {
   color: var(--ink);
 }
 
+.myth-source {
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+  line-height: 1.45;
+}
+
 .myth-source-link {
   display: inline-block;
   margin-top: 8px;
